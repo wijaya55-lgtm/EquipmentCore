@@ -1,0 +1,64 @@
+
+name: Build EquipmentCore
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract EquipmentCore source
+        run: |
+          mkdir source
+          ZIP_FILE=$(find . -maxdepth 1 -name "*.zip" | head -n 1)
+
+          if [ -z "$ZIP_FILE" ]; then
+            echo "Source ZIP not found!"
+            exit 1
+          fi
+
+          unzip -q "$ZIP_FILE" -d source
+
+      - name: Find Gradle project
+        id: project
+        run: |
+          BUILD_FILE=$(find source -name build.gradle.kts -print -quit)
+
+          if [ -z "$BUILD_FILE" ]; then
+            echo "build.gradle.kts not found!"
+            exit 1
+          fi
+
+          echo "directory=$(dirname "$BUILD_FILE")" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.1.0'
+
+      - name: Build plugin
+        working-directory: ${{ steps.project.outputs.directory }}
+        run: gradle build --no-daemon
+
+      - name: Upload plugin JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: EquipmentCore-JAR
+          path: ${{ steps.project.outputs.directory }}/build/libs/*.jar
